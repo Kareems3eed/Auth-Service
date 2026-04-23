@@ -1,0 +1,78 @@
+services:
+  # Infrastructure
+  mongodb:
+    image: mongo:latest
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  # Services
+  roles-service:
+    build:
+      context: ./Roles-Service
+      dockerfile: Dockerfile
+    ports:
+      - "3003:3003"
+    environment:
+      - PORT=3003
+      - MONGODB_URI=mongodb+srv://kareemelrashidy22_db_user:KjpCDvrjztdiqVDM@cluster0.8osivjs.mongodb.net/roles-service
+      - JWT_ACCESS_SECRET=21f767f0d9406c824a438f8f1ba40d16b925a52f45db73cdfde1964de8fd3a6b
+      - INTERNAL_SECRET=d170ffe82321b480a4fcbccdb598a4a68bfe23e28df77e1d4ce2ecc0fa594cd9598a4a68bfe23e28df77e1d4ce2ecc0fa594cd9
+
+  user-service:
+    build:
+      context: ./User-Service
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3002"
+    environment:
+      - PORT=3002
+      - MONGODB_URI=mongodb+srv://kareemelrashidy22_db_user:KjpCDvrjztdiqVDM@cluster0.8osivjs.mongodb.net/user-service
+      - JWT_ACCESS_SECRET=21f767f0d9406c824a438f8f1ba40d16b925a52f45db73cdfde1964de8fd3a6b
+      - ROLES_SERVICE_URL=http://roles-service:3003
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+      - INTERNAL_SECRET=d170ffe82321b480a4fcbccdb598a4a68bfe23e28df77e1d4ce2ecc0fa594cd9598a4a68bfe23e28df77e1d4ce2ecc0fa594cd9
+    depends_on:
+      - rabbitmq
+      - roles-service
+
+  auth-service:
+    build:
+      context: ./Auth-Service
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - MONGODB_URI=mongodb+srv://kareemelrashidy22_db_user:KjpCDvrjztdiqVDM@cluster0.8osivjs.mongodb.net/auth-service
+      - JWT_ACCESS_SECRET=21f767f0d9406c824a438f8f1ba40d16b925a52f45db73cdfde1964de8fd3a6b
+      - JWT_REFRESH_SECRET=32fbcf5109538902f65202168a082530f3fbf8b4f51f456164ad5da28dda51f7
+      - ACCESS_TOKEN_EXPIRY=15m
+      - REFRESH_TOKEN_EXPIRY=7d
+      - USER_SERVICE_URL=http://user-service:3002
+      - RABBITMQ_URL=amqp://rabbitmq:5672
+      - INTERNAL_SECRET=d170ffe82321b480a4fcbccdb598a4a68bfe23e28df77e1d4ce2ecc0fa594cd9598a4a68bfe23e28df77e1d4ce2ecc0fa594cd9
+    depends_on:
+      - rabbitmq
+      - user-service
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+    ports:
+      - "80:80"
+    environment:
+      - VITE_AUTH_SERVICE_URL=http://localhost:3001
+    depends_on:
+      - auth-service
+
+volumes:
+  mongodb_data:
